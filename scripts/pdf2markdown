@@ -20,6 +20,8 @@
 #                       (default: ${XDG_CACHE_HOME:-~/.cache}/pdf2markdown/venv)
 #   PYTHON              Python interpreter used to create the venv
 #                       (default: python3.12 if present, else python3)
+#   ORT_DISABLE_TELEMETRY, NO_ALBUMENTATIONS_UPDATE
+#                       Both default to 1 (see below); set them to 0 to opt back in.
 
 set -euo pipefail
 
@@ -28,11 +30,19 @@ VENV="${PDF2MARKDOWN_VENV:-${XDG_CACHE_HOME:-$HOME/.cache}/pdf2markdown/venv}"
 # UniMERNet needs Python >=3.10; prefer 3.12 (the version the deps are pinned for).
 PYTHON="${PYTHON:-$(command -v python3.12 || command -v python3)}"
 
+# onnxruntime (used by RapidOCR) uploads usage telemetry to Microsoft. On macOS
+# its uploader can abort the interpreter at exit ("recursive_mutex lock failed")
+# while an upload is still in flight. albumentations checks PyPI for updates on
+# import. Keep both off unless the caller says otherwise.
+export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"
+export NO_ALBUMENTATIONS_UPDATE="${NO_ALBUMENTATIONS_UPDATE:-1}"
+
 # (Re)provision the venv if it is missing docling, unimernet, or any
 # post-processing dep. This also picks up newly added requirements for an
-# already-created venv.
+# already-created venv. os._exit skips native-library teardown, so a crash at
+# interpreter exit cannot be mistaken for a missing dependency.
 needs_setup=1
-if "$VENV/bin/python" -c 'import cv2, numpy, scipy, PIL, rapidocr, onnxruntime, vtracer, bs4, transformers, docling, unimernet' 2>/dev/null; then
+if "$VENV/bin/python" -c 'import cv2, numpy, scipy, PIL, rapidocr, onnxruntime, vtracer, bs4, transformers, docling, unimernet; import os; os._exit(0)' 2>/dev/null; then
     needs_setup=0
 fi
 

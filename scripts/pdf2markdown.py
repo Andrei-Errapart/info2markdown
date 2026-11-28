@@ -35,6 +35,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
 import shutil
 import ssl
@@ -1023,5 +1024,28 @@ def main() -> int:
     return 0
 
 
+def exit_without_teardown(code) -> None:
+    """Exit like sys.exit(code), but skip native-library teardown.
+
+    Static destructors in native extensions can abort an otherwise successful
+    run at interpreter exit (observed with onnxruntime's telemetry uploader on
+    macOS). All output is written by now, so flush stdio and leave directly.
+    """
+    if code is None:
+        status = 0
+    elif isinstance(code, int):
+        status = code
+    else:
+        print(code, file=sys.stderr)
+        status = 1
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        exit_code = main()
+    except SystemExit as exc:
+        exit_code = exc.code
+    exit_without_teardown(exit_code)

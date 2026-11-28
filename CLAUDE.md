@@ -50,7 +50,11 @@ upstream source of truth if this logic needs updating.
   `docling` or any post-processing import is missing, so **adding a dependency to
   `requirements.txt` is picked up automatically** on the next run. It then
   `exec`s `pdf2markdown.py` with the venv's interpreter. Override the location
-  with `PDF2MARKDOWN_VENV`, or the bootstrap interpreter with `PYTHON`.
+  with `PDF2MARKDOWN_VENV`, or the bootstrap interpreter with `PYTHON`. It
+  exports `ORT_DISABLE_TELEMETRY=1` (onnxruntime's telemetry uploader can abort
+  the interpreter at exit on macOS) and `NO_ALBUMENTATIONS_UPDATE=1` unless the
+  caller sets them. `pdf2markdown.py` leaves through `os._exit` after flushing
+  stdio, so native-library teardown cannot change the exit status.
 
 - **`scripts/pdf2markdown.py`** — the engine, run *inside* the venv. Both routes
   drive docling through its **Python API**: `run_docling_pdf` (PDF) and
